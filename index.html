@@ -25,6 +25,7 @@ button:disabled{opacity:.5}
 .msg{color:var(--late);font-size:14px}
 #grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(220px,100%),1fr))}
 .o{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.o.done{border:3px solid var(--ok)}
 .ph{aspect-ratio:1;background:var(--bg);display:grid;place-items:center;color:var(--muted);font-size:13px}
 .ph a,.ph img{display:block;width:100%;height:100%;object-fit:contain}
 .b{padding:12px;display:grid;gap:4px}
@@ -96,7 +97,7 @@ function render(){
   list.sort((a,b)=>{const x=a[k],y=b[k];if(x==null||y==null)return (x==null)-(y==null);return d*(k==="fiyat"?x-y:String(x).localeCompare(String(y)))});
   if(!list.length){g.append(el("p",rows.length?"Aramana uyan sipariş yok.":"Henüz sipariş yok."));return}
   for(const r of list){
-    const c=el("div",null,"o"),p=el("div",null,"ph"),b=el("div",null,"b");
+    const c=el("div",null,r.teslim_edildi?"o done":"o"),p=el("div",null,"ph"),b=el("div",null,"b");
     if(r.url){const a=el("a"),i=el("img");a.href=i.src=r.url;a.target="_blank";a.rel="noopener";i.alt="Ürün fotoğrafı";a.append(i);p.append(a)}else p.textContent="Fotoğraf yok";
     b.append(el("strong",r.ad),el("span","Sipariş no: "+r.no),el("span",[r.boya,r.tur].filter(Boolean).join(" · ")),el("span",r.aciklama||"","ac"),el("span",r.instagram?"Instagram: @"+r.instagram:""),el("span",r.fiyat!=null?"Fiyat: "+Number(r.fiyat).toLocaleString("tr-TR")+" ₺":""),el("span","Sipariş: "+fmt(r.siparis_tarihi),"sd"),el("span","Teslim: "+fmt(r.teslim_tarihi),"td"));
     const w=el("div",null,"row"),e=el("button","Düzenle"),x=el("button","Sil");
@@ -108,7 +109,13 @@ function render(){
       if(r.foto)await B().remove([r.foto]);
       if(editing&&editing.id===r.id)reset();
       load()};
-    w.append(e,x);b.append(w);c.append(p,b);g.append(c);
+    const t=el("button",r.teslim_edildi?"✓ Teslim edildi (geri al)":"Teslim edildi");
+    t.onclick=async()=>{
+      t.disabled=true;
+      const {error}=await sb.from("siparisler").update({teslim_edildi:!r.teslim_edildi}).eq("id",r.id);
+      if(error){alert("Kaydedilemedi: "+error.message);t.disabled=false;return}
+      r.teslim_edildi=!r.teslim_edildi;render()};
+    w.append(t,e,x);b.append(w);c.append(p,b);g.append(c);
   }
 }
 $("f").onsubmit=async ev=>{
