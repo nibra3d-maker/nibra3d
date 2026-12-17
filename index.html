@@ -1,0 +1,125 @@
+<!doctype html>
+<!-- 3D baskı sipariş takibi. MIT lisansı: serbestçe kullan, değiştir, paylaş. -->
+<html lang="tr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Siparişler</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<style>
+:root{--bg:#f3f5f4;--card:#fff;--fg:#1c2421;--muted:#5d6b65;--line:#dce2df;--accent:#c2410c;--late:#c92a2a}
+@media(prefers-color-scheme:dark){:root{--bg:#121614;--card:#1d2320;--fg:#e8edea;--muted:#9aa8a1;--line:#313a35;--late:#ff8787;color-scheme:dark}}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,sans-serif;margin:0;padding:20px 16px 48px}
+main{max-width:980px;margin:auto;display:grid;gap:18px}
+h1{font-size:23px;margin:0}
+form{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;display:grid;gap:12px}
+#login{max-width:340px;width:100%;box-sizing:border-box;margin:15vh auto 0}
+label{display:grid;gap:4px;font-size:13px;color:var(--muted);min-width:0}
+input{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;min-width:0;width:100%;box-sizing:border-box}
+button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--fg);padding:9px 13px}
+button.p{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button:disabled{opacity:.5}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.sp{justify-content:space-between}
+.msg{color:var(--late);font-size:14px}
+#grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(220px,100%),1fr))}
+.o{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.ph{aspect-ratio:1;background:var(--bg);display:grid;place-items:center;color:var(--muted);font-size:13px}
+.ph a,.ph img{display:block;width:100%;height:100%;object-fit:contain}
+.b{padding:12px;display:grid;gap:4px}
+.b span{font-size:14px;color:var(--muted);overflow-wrap:anywhere}
+.b .late{color:var(--late);font-weight:600}
+</style>
+<form id="login">
+  <h1>Siparişler</h1>
+  <label>Şifre<input id="pw" type="password" autocomplete="current-password" required></label>
+  <button class="p">Giriş yap</button>
+  <div class="msg" id="lmsg"></div>
+</form>
+<main id="app" hidden>
+  <div class="row sp"><h1>3D baskı siparişleri</h1><div class="row"><button id="refresh">Yenile</button><button id="out">Çıkış</button></div></div>
+  <form id="f">
+    <label><span id="pt">Fotoğraf</span><input id="photo" type="file" accept="image/*"></label>
+    <label>Sipariş numarası<input id="no" required></label>
+    <label>Ad soyad<input id="ad" required></label>
+    <label>Sipariş tarihi<input id="st" type="date"></label>
+    <label>Teslim tarihi<input id="tt" type="date"></label>
+    <div class="row"><button class="p" id="save">Siparişi ekle</button><button type="button" id="cancel" hidden>Vazgeç</button></div>
+    <div class="msg" id="msg"></div>
+  </form>
+  <input id="q" type="search" placeholder="İsim ya da sipariş numarası ara">
+  <div id="grid"></div>
+</main>
+<script>
+// ===== SADECE BU 3 SATIRI DOLDUR =====
+const SUPABASE_URL = "https://xquvtdmvznqkmqrqhqkp.supabase.co";
+const SUPABASE_KEY = "sb_publishable_YhmHwxpLykGbfFgJtONOrA_6LnLmSpb";   // secret / service_role anahtarını ASLA yazma
+const EMAIL        = "nibra3d@gmail.com";
+// =====================================
+const $=id=>document.getElementById(id);
+if(SUPABASE_URL.startsWith("BURAYA")){ $("lmsg").textContent="Önce index.html içindeki 3 satırı doldur (KURULUM.txt)."; throw 0; }
+const sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY), B=()=>sb.storage.from("fotograflar");
+let rows=[],editing=null;
+const today=()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,10)};
+const fmt=s=>s?s.split("-").reverse().join("."):"-";
+function reset(){editing=null;$("f").reset();$("st").value=today();$("save").textContent="Siparişi ekle";$("cancel").hidden=true;$("pt").textContent="Fotoğraf";$("msg").textContent=""}
+function el(t,x,c){const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e}
+async function load(){
+  const {data,error}=await sb.from("siparisler").select("*").order("teslim_tarihi",{nullsFirst:false});
+  if(error){$("msg").textContent="Yüklenemedi: "+error.message;return}
+  rows=data;
+  const paths=rows.map(r=>r.foto).filter(Boolean), urls={};
+  if(paths.length){const s=await B().createSignedUrls(paths,3600);(s.data||[]).forEach(x=>urls[x.path]=x.signedUrl)}
+  rows.forEach(r=>r.url=urls[r.foto]);
+  render();
+}
+function render(){
+  const q=$("q").value.toLocaleLowerCase("tr"),g=$("grid");g.textContent="";
+  const list=rows.filter(r=>(r.no+" "+r.ad).toLocaleLowerCase("tr").includes(q));
+  if(!list.length){g.append(el("p",rows.length?"Aramana uyan sipariş yok.":"Henüz sipariş yok."));return}
+  for(const r of list){
+    const c=el("div",null,"o"),p=el("div",null,"ph"),b=el("div",null,"b");
+    if(r.url){const a=el("a"),i=el("img");a.href=i.src=r.url;a.target="_blank";a.rel="noopener";i.alt="Ürün fotoğrafı";a.append(i);p.append(a)}else p.textContent="Fotoğraf yok";
+    b.append(el("strong",r.ad),el("span","Sipariş no: "+r.no),el("span","Sipariş: "+fmt(r.siparis_tarihi)),el("span","Teslim: "+fmt(r.teslim_tarihi),r.teslim_tarihi&&r.teslim_tarihi<today()?"late":null));
+    const w=el("div",null,"row"),e=el("button","Düzenle"),x=el("button","Sil");
+    e.onclick=()=>{editing=r;$("no").value=r.no;$("ad").value=r.ad;$("st").value=r.siparis_tarihi||"";$("tt").value=r.teslim_tarihi||"";$("save").textContent="Kaydet";$("cancel").hidden=false;$("pt").textContent="Fotoğraf (değiştirmek istersen seç)";$("f").scrollIntoView()};
+    x.onclick=async()=>{
+      if(!confirm(r.ad+" siparişi silinsin mi?"))return;
+      const {error}=await sb.from("siparisler").delete().eq("id",r.id);
+      if(error){alert("Silinemedi: "+error.message);return}
+      if(r.foto)await B().remove([r.foto]);
+      if(editing&&editing.id===r.id)reset();
+      load()};
+    w.append(e,x);b.append(w);c.append(p,b);g.append(c);
+  }
+}
+$("f").onsubmit=async ev=>{
+  ev.preventDefault();$("save").disabled=true;$("msg").textContent="";
+  const old=editing,file=$("photo").files[0];let path=null;
+  try{
+    if(file){
+      path=crypto.randomUUID()+"."+(file.name.split(".").pop()||"jpg").replace(/\W/g,"").toLowerCase();
+      const u=await B().upload(path,file);
+      if(u.error)throw u.error;
+    }
+    const d={no:$("no").value.trim(),ad:$("ad").value.trim(),siparis_tarihi:$("st").value||null,teslim_tarihi:$("tt").value||null,foto:path||(old&&old.foto)||null};
+    const t=sb.from("siparisler"),res=await(old?t.update(d).eq("id",old.id):t.insert(d));
+    if(res.error){if(path)await B().remove([path]);throw res.error}
+    if(path&&old&&old.foto)await B().remove([old.foto]);
+    reset();await load();
+  }catch(err){$("msg").textContent="Kaydedilemedi: "+err.message}
+  finally{$("save").disabled=false}
+};
+function show(on){$("login").hidden=on;$("app").hidden=!on;if(on){reset();load()}else{rows=[];$("grid").textContent=""}}
+$("login").onsubmit=async ev=>{
+  ev.preventDefault();$("lmsg").textContent="";
+  const {error}=await sb.auth.signInWithPassword({email:EMAIL,password:$("pw").value});
+  if(error){$("lmsg").textContent=error.message==="Invalid login credentials"?"Şifre yanlış.":"Girilemedi: "+error.message;return}
+  $("pw").value="";show(true);
+};
+$("out").onclick=async()=>{await sb.auth.signOut();show(false)};
+$("refresh").onclick=load;$("cancel").onclick=reset;$("q").oninput=render;
+sb.auth.getSession().then(({data})=>show(!!data.session));
+</script>
+</html>
