@@ -26,6 +26,10 @@ button:disabled{opacity:.5}
 #grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(220px,100%),1fr))}
 .o{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
 .o.done{border:3px solid var(--ok)}
+#hedef{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;display:grid;gap:8px;font-variant-numeric:tabular-nums}
+.bar{height:16px;border-radius:99px;background:var(--bg);border:1px solid var(--line);overflow:hidden}
+#dolu{height:100%;width:0;background:var(--ok);transition:width .4s}
+#hedef small{color:var(--muted)}
 .ph{aspect-ratio:1;background:var(--bg);display:grid;place-items:center;color:var(--muted);font-size:13px}
 .ph a,.ph img{display:block;width:100%;height:100%;object-fit:contain}
 .b{padding:12px;display:grid;gap:4px}
@@ -66,6 +70,11 @@ button:disabled{opacity:.5}
     <option value="fiyat:-1">Fiyat: çoktan aza</option>
   </select></label>
   <div id="grid"></div>
+  <div id="hedef">
+    <div class="row sp"><strong id="toplam"></strong><span id="yuzde"></span></div>
+    <div class="bar"><div id="dolu"></div></div>
+    <small id="kalan"></small>
+  </div>
 </main>
 <script>
 // ===== SADECE BU 3 SATIRI DOLDUR =====
@@ -90,7 +99,15 @@ async function load(){
   rows.forEach(r=>r.url=urls[r.foto]);
   render();
 }
+function hedef(){
+  const H=35000, t=rows.reduce((a,r)=>a+(Number(r.fiyat)||0),0), f=n=>n.toLocaleString("tr-TR",{maximumFractionDigits:2})+" ₺";
+  $("toplam").textContent="Toplam: "+f(t)+" / "+f(H);
+  $("yuzde").textContent="%"+Math.floor(t/H*100);
+  $("dolu").style.width=Math.min(100,t/H*100)+"%";
+  $("kalan").textContent=t<H?"Hedefe "+f(H-t)+" kaldı":"Hedefe ulaşıldı 🎉";
+}
 function render(){
+  hedef();
   const q=$("q").value.toLocaleLowerCase("tr"),g=$("grid");g.textContent="";
   const list=rows.filter(r=>(r.no+" "+r.ad+" "+(r.boya||"")+" "+(r.tur||"")+" "+(r.aciklama||"")+" "+(r.instagram||"")).toLocaleLowerCase("tr").includes(q));
   const [k,d]=$("sira").value.split(":");
