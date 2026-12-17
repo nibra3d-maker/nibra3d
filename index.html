@@ -16,7 +16,7 @@ h1{font-size:23px;margin:0}
 form{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;display:grid;gap:12px}
 #login{max-width:340px;width:100%;box-sizing:border-box;margin:15vh auto 0}
 label{display:grid;gap:4px;font-size:13px;color:var(--muted);min-width:0}
-input{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;min-width:0;width:100%;box-sizing:border-box}
+input,select{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;min-width:0;width:100%;box-sizing:border-box}
 button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--fg);padding:9px 13px}
 button.p{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
 button:disabled{opacity:.5}
@@ -45,10 +45,12 @@ button:disabled{opacity:.5}
     <label>Ad soyad<input id="ad" required></label>
     <label>Sipariş tarihi<input id="st" type="date"></label>
     <label>Teslim tarihi<input id="tt" type="date"></label>
+    <label>Boya<select id="boya"><option value="">Seç</option><option>Boyalı</option><option>Boyasız</option></select></label>
+    <label>Ürün türü<select id="tur"><option value="">Seç</option><option>Araba figürü</option><option>Diğer</option></select></label>
     <div class="row"><button class="p" id="save">Siparişi ekle</button><button type="button" id="cancel" hidden>Vazgeç</button></div>
     <div class="msg" id="msg"></div>
   </form>
-  <input id="q" type="search" placeholder="İsim ya da sipariş numarası ara">
+  <input id="q" type="search" placeholder="İsim, sipariş no, boya ya da tür ara">
   <div id="grid"></div>
 </main>
 <script>
@@ -76,14 +78,14 @@ async function load(){
 }
 function render(){
   const q=$("q").value.toLocaleLowerCase("tr"),g=$("grid");g.textContent="";
-  const list=rows.filter(r=>(r.no+" "+r.ad).toLocaleLowerCase("tr").includes(q));
+  const list=rows.filter(r=>(r.no+" "+r.ad+" "+(r.boya||"")+" "+(r.tur||"")).toLocaleLowerCase("tr").includes(q));
   if(!list.length){g.append(el("p",rows.length?"Aramana uyan sipariş yok.":"Henüz sipariş yok."));return}
   for(const r of list){
     const c=el("div",null,"o"),p=el("div",null,"ph"),b=el("div",null,"b");
     if(r.url){const a=el("a"),i=el("img");a.href=i.src=r.url;a.target="_blank";a.rel="noopener";i.alt="Ürün fotoğrafı";a.append(i);p.append(a)}else p.textContent="Fotoğraf yok";
-    b.append(el("strong",r.ad),el("span","Sipariş no: "+r.no),el("span","Sipariş: "+fmt(r.siparis_tarihi)),el("span","Teslim: "+fmt(r.teslim_tarihi),r.teslim_tarihi&&r.teslim_tarihi<today()?"late":null));
+    b.append(el("strong",r.ad),el("span","Sipariş no: "+r.no),el("span",[r.boya,r.tur].filter(Boolean).join(" · ")),el("span","Sipariş: "+fmt(r.siparis_tarihi)),el("span","Teslim: "+fmt(r.teslim_tarihi),r.teslim_tarihi&&r.teslim_tarihi<today()?"late":null));
     const w=el("div",null,"row"),e=el("button","Düzenle"),x=el("button","Sil");
-    e.onclick=()=>{editing=r;$("no").value=r.no;$("ad").value=r.ad;$("st").value=r.siparis_tarihi||"";$("tt").value=r.teslim_tarihi||"";$("save").textContent="Kaydet";$("cancel").hidden=false;$("pt").textContent="Fotoğraf (değiştirmek istersen seç)";$("f").scrollIntoView()};
+    e.onclick=()=>{editing=r;$("no").value=r.no;$("ad").value=r.ad;$("st").value=r.siparis_tarihi||"";$("tt").value=r.teslim_tarihi||"";$("boya").value=r.boya||"";$("tur").value=r.tur||"";$("save").textContent="Kaydet";$("cancel").hidden=false;$("pt").textContent="Fotoğraf (değiştirmek istersen seç)";$("f").scrollIntoView()};
     x.onclick=async()=>{
       if(!confirm(r.ad+" siparişi silinsin mi?"))return;
       const {error}=await sb.from("siparisler").delete().eq("id",r.id);
@@ -103,7 +105,7 @@ $("f").onsubmit=async ev=>{
       const u=await B().upload(path,file);
       if(u.error)throw u.error;
     }
-    const d={no:$("no").value.trim(),ad:$("ad").value.trim(),siparis_tarihi:$("st").value||null,teslim_tarihi:$("tt").value||null,foto:path||(old&&old.foto)||null};
+    const d={no:$("no").value.trim(),ad:$("ad").value.trim(),siparis_tarihi:$("st").value||null,teslim_tarihi:$("tt").value||null,boya:$("boya").value||null,tur:$("tur").value||null,foto:path||(old&&old.foto)||null};
     const t=sb.from("siparisler"),res=await(old?t.update(d).eq("id",old.id):t.insert(d));
     if(res.error){if(path)await B().remove([path]);throw res.error}
     if(path&&old&&old.foto)await B().remove([old.foto]);
