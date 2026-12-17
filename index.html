@@ -56,6 +56,14 @@ button:disabled{opacity:.5}
     <div class="msg" id="msg"></div>
   </form>
   <input id="q" type="search" placeholder="İsim, sipariş no, boya, tür, Instagram, açıklama ara">
+  <label>Sıralama<select id="sira">
+    <option value="siparis_tarihi:-1">Sipariş tarihi: en yeni üstte</option>
+    <option value="siparis_tarihi:1">Sipariş tarihi: en eski üstte</option>
+    <option value="teslim_tarihi:1">Teslim tarihi: en yakın üstte</option>
+    <option value="teslim_tarihi:-1">Teslim tarihi: en uzak üstte</option>
+    <option value="fiyat:1">Fiyat: azdan çoka</option>
+    <option value="fiyat:-1">Fiyat: çoktan aza</option>
+  </select></label>
   <div id="grid"></div>
 </main>
 <script>
@@ -84,6 +92,8 @@ async function load(){
 function render(){
   const q=$("q").value.toLocaleLowerCase("tr"),g=$("grid");g.textContent="";
   const list=rows.filter(r=>(r.no+" "+r.ad+" "+(r.boya||"")+" "+(r.tur||"")+" "+(r.aciklama||"")+" "+(r.instagram||"")).toLocaleLowerCase("tr").includes(q));
+  const [k,d]=$("sira").value.split(":");
+  list.sort((a,b)=>{const x=a[k],y=b[k];if(x==null||y==null)return (x==null)-(y==null);return d*(k==="fiyat"?x-y:String(x).localeCompare(String(y)))});
   if(!list.length){g.append(el("p",rows.length?"Aramana uyan sipariş yok.":"Henüz sipariş yok."));return}
   for(const r of list){
     const c=el("div",null,"o"),p=el("div",null,"ph"),b=el("div",null,"b");
@@ -127,6 +137,8 @@ $("login").onsubmit=async ev=>{
 };
 $("out").onclick=async()=>{await sb.auth.signOut();show(false)};
 $("refresh").onclick=load;$("cancel").onclick=reset;$("q").oninput=render;
+try{const v=localStorage.getItem("sira");if([...$("sira").options].some(o=>o.value===v))$("sira").value=v}catch(_){}
+$("sira").onchange=()=>{try{localStorage.setItem("sira",$("sira").value)}catch(_){}render()};
 sb.auth.getSession().then(({data})=>show(!!data.session));
 </script>
 </html>
