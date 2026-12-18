@@ -7,8 +7,8 @@
 <title>Siparişler</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <style>
-:root{--bg:#f3f5f4;--card:#fff;--fg:#1c2421;--muted:#5d6b65;--line:#dce2df;--accent:#c2410c;--late:#c92a2a;--ok:#1e7e34}
-@media(prefers-color-scheme:dark){:root{--bg:#121614;--card:#1d2320;--fg:#e8edea;--muted:#9aa8a1;--line:#313a35;--late:#ff8787;--ok:#69db7c;color-scheme:dark}}
+:root{--bg:#f3f5f4;--card:#fff;--fg:#1c2421;--muted:#5d6b65;--line:#dce2df;--accent:#c2410c;--late:#c92a2a;--ok:#1e7e34;--bas:#f97316}
+@media(prefers-color-scheme:dark){:root{--bg:#121614;--card:#1d2320;--fg:#e8edea;--muted:#9aa8a1;--line:#313a35;--late:#ff8787;--ok:#69db7c;--bas:#fb923c;color-scheme:dark}}
 [hidden]{display:none!important}
 body{background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,sans-serif;margin:0;padding:20px 16px 48px}
 main{max-width:980px;margin:auto;display:grid;gap:18px}
@@ -25,6 +25,7 @@ button:disabled{opacity:.5}
 .msg{color:var(--late);font-size:14px}
 #grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(220px,100%),1fr))}
 .o{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.o.basildi{border:3px solid var(--bas)}
 .o.done{border:3px solid var(--ok)}
 #hedef{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;display:grid;gap:8px;font-variant-numeric:tabular-nums}
 .bar{height:16px;border-radius:99px;background:var(--bg);border:1px solid var(--line);overflow:hidden}
@@ -115,7 +116,7 @@ function render(){
   list.sort((a,b)=>{const x=a[k],y=b[k];if(x==null||y==null)return (x==null)-(y==null);return d*(k==="fiyat"?x-y:String(x).localeCompare(String(y)))});
   if(!list.length){g.append(el("p",rows.length?"Aramana uyan sipariş yok.":"Henüz sipariş yok."));return}
   for(const r of list){
-    const c=el("div",null,r.teslim_edildi?"o done":"o"),p=el("div",null,"ph"),b=el("div",null,"b");
+    const c=el("div",null,r.teslim_edildi?"o done":r.basildi?"o basildi":"o"),p=el("div",null,"ph"),b=el("div",null,"b");
     if(r.url){const a=el("a"),i=el("img");a.href=i.src=r.url;a.target="_blank";a.rel="noopener";i.alt="Ürün fotoğrafı";a.append(i);p.append(a)}else p.textContent="Fotoğraf yok";
     b.append(el("strong",r.ad),el("span","Sipariş no: "+r.no),el("span",[r.boya,r.tur].filter(Boolean).join(" · ")),el("span",r.boyut?"Boyut: "+r.boyut+" cm":""),el("span",r.aciklama||"","ac"),el("span",r.instagram?"Instagram: @"+r.instagram:""),el("span",r.fiyat!=null?"Fiyat: "+Number(r.fiyat).toLocaleString("tr-TR")+" ₺":""),el("span","Sipariş: "+fmt(r.siparis_tarihi),"sd"),el("span","Teslim: "+fmt(r.teslim_tarihi),"td"));
     const w=el("div",null,"row"),e=el("button","Düzenle"),x=el("button","Sil");
@@ -133,7 +134,13 @@ function render(){
       const {error}=await sb.from("siparisler").update({teslim_edildi:!r.teslim_edildi}).eq("id",r.id);
       if(error){alert("Kaydedilemedi: "+error.message);t.disabled=false;return}
       r.teslim_edildi=!r.teslim_edildi;render()};
-    w.append(t,e,x);b.append(w);c.append(p,b);g.append(c);
+    const bs=el("button",r.basildi?"✓ Basıldı (geri al)":"Basıldı");
+    bs.onclick=async()=>{
+      bs.disabled=true;
+      const {error}=await sb.from("siparisler").update({basildi:!r.basildi}).eq("id",r.id);
+      if(error){alert("Kaydedilemedi: "+error.message);bs.disabled=false;return}
+      r.basildi=!r.basildi;render()};
+    w.append(bs,t,e,x);b.append(w);c.append(p,b);g.append(c);
   }
 }
 $("f").onsubmit=async ev=>{
