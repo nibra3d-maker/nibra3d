@@ -56,6 +56,7 @@ button:disabled{opacity:.5}
     <label>Teslim tarihi<input id="tt" type="date"></label>
     <label>Boya<select id="boya"><option value="">Seç</option><option>Boyalı</option><option>Boyasız</option></select></label>
     <label>Ürün türü<select id="tur"><option value="">Seç</option><option>Figür</option><option>Araba figürü</option><option>Diğer</option></select></label>
+    <label>Boyut<select id="boyut"><option value="">Seç</option><option value="5">5 cm</option><option value="6">6 cm</option><option value="7">7 cm</option><option value="8">8 cm</option><option value="9">9 cm</option><option value="10">10 cm</option><option value="11">11 cm</option><option value="12">12 cm</option><option value="13">13 cm</option><option value="14">14 cm</option><option value="15">15 cm</option><option value="16">16 cm</option><option value="17">17 cm</option><option value="18">18 cm</option><option value="19">19 cm</option><option value="20">20 cm</option><option value="21">21 cm</option><option value="22">22 cm</option><option value="23">23 cm</option><option value="24">24 cm</option><option value="25">25 cm</option></select></label>
     <label>Ürün açıklaması<textarea id="aciklama" rows="3"></textarea></label>
     <div class="row"><button class="p" id="save">Siparişi ekle</button><button type="button" id="cancel" hidden>Vazgeç</button></div>
     <div class="msg" id="msg"></div>
@@ -116,9 +117,9 @@ function render(){
   for(const r of list){
     const c=el("div",null,r.teslim_edildi?"o done":"o"),p=el("div",null,"ph"),b=el("div",null,"b");
     if(r.url){const a=el("a"),i=el("img");a.href=i.src=r.url;a.target="_blank";a.rel="noopener";i.alt="Ürün fotoğrafı";a.append(i);p.append(a)}else p.textContent="Fotoğraf yok";
-    b.append(el("strong",r.ad),el("span","Sipariş no: "+r.no),el("span",[r.boya,r.tur].filter(Boolean).join(" · ")),el("span",r.aciklama||"","ac"),el("span",r.instagram?"Instagram: @"+r.instagram:""),el("span",r.fiyat!=null?"Fiyat: "+Number(r.fiyat).toLocaleString("tr-TR")+" ₺":""),el("span","Sipariş: "+fmt(r.siparis_tarihi),"sd"),el("span","Teslim: "+fmt(r.teslim_tarihi),"td"));
+    b.append(el("strong",r.ad),el("span","Sipariş no: "+r.no),el("span",[r.boya,r.tur].filter(Boolean).join(" · ")),el("span",r.boyut?"Boyut: "+r.boyut+" cm":""),el("span",r.aciklama||"","ac"),el("span",r.instagram?"Instagram: @"+r.instagram:""),el("span",r.fiyat!=null?"Fiyat: "+Number(r.fiyat).toLocaleString("tr-TR")+" ₺":""),el("span","Sipariş: "+fmt(r.siparis_tarihi),"sd"),el("span","Teslim: "+fmt(r.teslim_tarihi),"td"));
     const w=el("div",null,"row"),e=el("button","Düzenle"),x=el("button","Sil");
-    e.onclick=()=>{editing=r;$("no").value=r.no;$("ad").value=r.ad;$("st").value=r.siparis_tarihi||"";$("tt").value=r.teslim_tarihi||"";$("boya").value=r.boya||"";$("tur").value=r.tur||"";$("aciklama").value=r.aciklama||"";$("ig").value=r.instagram||"";$("fiyat").value=r.fiyat??"";$("save").textContent="Kaydet";$("cancel").hidden=false;$("pt").textContent="Fotoğraf (değiştirmek istersen seç)";$("f").scrollIntoView()};
+    e.onclick=()=>{editing=r;$("no").value=r.no;$("ad").value=r.ad;$("st").value=r.siparis_tarihi||"";$("tt").value=r.teslim_tarihi||"";$("boya").value=r.boya||"";$("tur").value=r.tur||"";$("aciklama").value=r.aciklama||"";$("boyut").value=r.boyut||"";$("ig").value=r.instagram||"";$("fiyat").value=r.fiyat??"";$("save").textContent="Kaydet";$("cancel").hidden=false;$("pt").textContent="Fotoğraf (değiştirmek istersen seç)";$("f").scrollIntoView()};
     x.onclick=async()=>{
       if(!confirm(r.ad+" siparişi silinsin mi?"))return;
       const {error}=await sb.from("siparisler").delete().eq("id",r.id);
@@ -144,7 +145,7 @@ $("f").onsubmit=async ev=>{
       const u=await B().upload(path,file);
       if(u.error)throw u.error;
     }
-    const d={no:$("no").value.trim(),ad:$("ad").value.trim(),siparis_tarihi:$("st").value||null,teslim_tarihi:$("tt").value||null,boya:$("boya").value||null,tur:$("tur").value||null,aciklama:$("aciklama").value.trim()||null,instagram:$("ig").value.trim().replace(/^@+/,"")||null,fiyat:$("fiyat").value===""?null:Number($("fiyat").value),foto:path||(old&&old.foto)||null};
+    const d={no:$("no").value.trim(),ad:$("ad").value.trim(),siparis_tarihi:$("st").value||null,teslim_tarihi:$("tt").value||null,boya:$("boya").value||null,tur:$("tur").value||null,aciklama:$("aciklama").value.trim()||null,boyut:$("boyut").value?Number($("boyut").value):null,instagram:$("ig").value.trim().replace(/^@+/,"")||null,fiyat:$("fiyat").value===""?null:Number($("fiyat").value),foto:path||(old&&old.foto)||null};
     const t=sb.from("siparisler"),res=await(old?t.update(d).eq("id",old.id):t.insert(d));
     if(res.error){if(path)await B().remove([path]);throw res.error}
     if(path&&old&&old.foto)await B().remove([old.foto]);
